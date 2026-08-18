@@ -3,11 +3,6 @@ from PIL import Image,ImageTk
 
 class Cal:
 
-	def pro(self):
-		pro = Frame(root,bg = 'black')
-		pro.place(x = 0,y = 0)
-
-
 	def reset(self):
 		self.b.config(state = 'normal')
 		self.b.delete(0,END)
@@ -22,28 +17,27 @@ class Cal:
 	def btn_clk(self,num):
 		self.value += num
 		self.b.delete(0,END)
-		self.b.insert('0',self.value)
+		self.b.insert(0,self.value)
 
 	def eql(self):
 
-  		try:
-  			if self.b.get() == 0.0:
-  				self.b.insert(END,0)
-  			else:
+		try:
+			if self.b.get() == '0':
+				self.b.insert(END,0)
+			else:
 	  			self.result = eval(self.b.get())
-	  			if self.result == 0.0:
+	  			if abs(self.result) < 1e-10:
 	  				self.b.delete(0,END)
-	  				self.b.insert('0','0')
-	  				self.value = str(f'{self.result:.2f}')
+	  				self.b.insert(0,'0')
 	  				self.value = str('{0:.2f}'.format(self.result))
 	  			else:
 	  				self.b.delete(0,END)
 	  				self.b.insert(END,round(self.result,2))
 	  				self.value = str(self.result)
-  		except Exception as e:
-  			self.b.delete(0,END)
-  			self.b.insert('0','ERROR !\t      ')
-  			self.b.config(state = 'disabled')
+		except Exception as e:
+			self.b.delete(0,END)
+			self.b.insert(0,'ERROR !\t      ')
+			self.b.config(state = 'disabled')
 
 	def __init__(self,root):
 		self.root = root
@@ -60,7 +54,7 @@ class Cal:
 
 		self.b = Entry(root,font = ('rockwell',25,''), justify = 'right', width = 15,bd = 0, bg = 'snow')
 		self.b.grid(row = 0,column = 0,columnspan = 4, padx = 10,pady = 20, ipady = 10, ipadx = 10)
-		self.b.insert('0',self.result)
+		self.b.insert(0,self.result)
 		self.b.focus()
 
 # images loding ..........
@@ -137,8 +131,7 @@ class Cal:
 		self.dec_b.grid(row = 6, column = 2,pady = 5,padx = 5)
 		self.switch.grid(row = 6,column = 0,pady = 5,padx = (10,5))
 
-		self.root.mainloop()# ---------   mainloop   ------------- 
-
 if __name__ == '__main__':
 	root = Tk()
 	startApp = Cal(root)
+	root.mainloop()
