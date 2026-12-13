@@ -28,5 +28,10 @@ You can perform simple calculations as in the simple calculator. This whole proj
 Tkinter is provided with many standard Python installations. On Linux, it may need to be
 installed through the system package manager (for example, `python3-tk` on Debian/Ubuntu).
 
+## Windows executable
+
+Every push to `main` builds a Windows executable and publishes it as a GitHub release
+asset. Releases use the version format `v1.0.<build number>`. Download `Calculator.exe`
+from the latest release to run the app without installing Python.
 
 
