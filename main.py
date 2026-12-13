@@ -1,4 +1,5 @@
 import ast
+import math
 import operator
 from pathlib import Path
 from tkinter import Button, END, Entry, Tk
@@ -51,130 +52,182 @@ def evaluate_expression(expression):
 
 	return evaluate(tree)
 
+
+def format_result(result):
+	if isinstance(result, float):
+		if not math.isfinite(result):
+			raise ExpressionError('Invalid calculation')
+		result = round(result, 12)
+		if result == 0:
+			return '0'
+		return format(result, '.12g')
+	if isinstance(result, int):
+		return str(result)
+	raise ExpressionError('Invalid calculation')
+
+
 class Cal:
 	def reset(self):
-		self.b.config(state = 'normal')
-		self.b.delete(0,END)
 		self.value = ''
 		self.result = '0'
-		self.b.insert(END,'0')
+		self.display.config(state='normal')
+		self.display.delete(0, END)
+		self.display.insert(END, '0')
+		self.display.config(state='readonly')
 
 	def clear(self):
-		if len(self.b.get()) > 0:
-			self.b.delete(len(self.b.get()) - 1, END)
-		self.value = self.b.get()
+		if self.value:
+			self.value = self.value[:-1]
+			if not self.value:
+				self.value = '0'
+		else:
+			self.value = '0'
+		self.display.config(state='normal')
+		self.display.delete(0, END)
+		self.display.insert(END, self.value)
+		self.display.config(state='readonly')
 
-	def btn_clk(self,num):
-		self.value += num
-		self.b.delete(0,END)
-		self.b.insert('0',self.value)
+	def btn_clk(self, token):
+		if self.value == 'ERROR':
+			self.value = ''
+
+		operators = '+-*/'
+		if token in operators:
+			if not self.value:
+				if token == '-':
+					self.value = '-'
+				return self.update_display()
+			if self.value[-1] in operators:
+				self.value = self.value[:-1] + token
+			else:
+				self.value += token
+		elif token == '.':
+			current_number = self.value
+			for operator_token in operators:
+				current_number = current_number.rsplit(operator_token, 1)[-1]
+			if '.' in current_number:
+				return
+			if not self.value or self.value[-1] in operators:
+				self.value += '0'
+			self.value += '.'
+		else:
+			if token.isdigit():
+				if self.value == '0':
+					self.value = token
+				elif self.value == '-0':
+					self.value = '-' + token
+				else:
+					self.value += token
+			else:
+				return
+
+		self.update_display()
+
+	def update_display(self):
+		self.display.config(state='normal')
+		self.display.delete(0, END)
+		self.display.insert(END, self.value or '0')
+		self.display.config(state='readonly')
 
 	def eql(self):
 		try:
-			expression = self.b.get()
+			expression = self.value
 			if expression == '':
 				raise ExpressionError('Invalid expression')
 			self.result = evaluate_expression(expression)
-			self.b.delete(0,END)
-			self.b.insert(END,round(self.result,2))
-			self.value = str(self.result)
+			self.value = format_result(self.result)
+			self.display.config(state='normal')
+			self.display.delete(0, END)
+			self.display.insert(END, self.value)
+			self.display.config(state='readonly')
 		except (ExpressionError, ValueError, OverflowError):
-			self.b.delete(0,END)
-			self.b.insert('0','ERROR !\t      ')
-			self.value = ''
+			self.display.config(state='normal')
+			self.display.delete(0, END)
+			self.display.insert(END, 'ERROR')
+			self.display.config(state='readonly')
+			self.value = 'ERROR'
+
+	def handle_key(self, event):
+		if event.keysym in ('Escape', 'Delete'):
+			self.reset()
+		elif event.keysym == 'BackSpace':
+			self.clear()
+		elif event.keysym == 'Return':
+			self.eql()
+		elif event.char in '0123456789+-*/.':
+			self.btn_clk(event.char)
+		return 'break'
 
 	def __init__(self,root):
-		from PIL import Image, ImageTk
-
 		self.root = root
 		self.root.title('Calculator')
-		self.root.iconbitmap(str(asset_path('calculator.ico')))
-		self.root.wm_geometry('318x495')
-		self.root.config(bg = 'snow')
-		self.root.wm_maxsize(318,495)
-		self.root.wm_minsize(318,495)
+		try:
+			self.root.iconbitmap(str(asset_path('calculator.ico')))
+		except Exception:
+			pass
+		self.root.geometry('360x520')
+		self.root.minsize(320, 480)
+		self.root.configure(bg='#E8EEF5')
 		self.result = '0'
 		self.value = ''
 
-# Entry box ----------------------------------
+		self.display = Entry(
+			root,
+			font=('Segoe UI', 30, 'bold'),
+			justify='right',
+			readonlybackground='#FFFFFF',
+			relief='flat',
+			borderwidth=0,
+		)
+		self.display.grid(row=0, column=0, columnspan=4, sticky='nsew', padx=16, pady=(16, 12), ipady=16)
+		self.reset()
 
-		self.b = Entry(root,font = ('rockwell',25,''), justify = 'right', width = 15,bd = 0, bg = 'snow')
-		self.b.grid(row = 0,column = 0,columnspan = 4, padx = 10,pady = 20, ipady = 10, ipadx = 10)
-		self.b.insert('0',self.result)
-		self.b.focus()
+		for column in range(4):
+			root.grid_columnconfigure(column, weight=1, uniform='button')
+		for row in range(1, 6):
+			root.grid_rowconfigure(row, weight=1)
 
-# images loding ..........
+		def button(text, row, column, command=None, color='#FFFFFF', foreground='#1F2937', columnspan=1):
+			widget = Button(
+				root,
+				text=text,
+				command=command,
+				font=('Segoe UI', 16, 'bold'),
+				bg=color,
+				fg=foreground,
+				activebackground='#DDE6F0',
+				activeforeground=foreground,
+				relief='flat',
+				bd=0,
+				cursor='hand2',
+			)
+			widget.grid(row=row, column=column, columnspan=columnspan, sticky='nsew', padx=5, pady=5)
+			return widget
 
-		self.img0 = ImageTk.PhotoImage(Image.open(asset_path("0.png")))
-		self.img1 = ImageTk.PhotoImage(Image.open(asset_path("1.png")))
-		self.img2 = ImageTk.PhotoImage(Image.open(asset_path("2.png")))
-		self.img3 = ImageTk.PhotoImage(Image.open(asset_path("3.png")))
-		self.img4 = ImageTk.PhotoImage(Image.open(asset_path("4.png")))
-		self.img5 = ImageTk.PhotoImage(Image.open(asset_path("5.png")))
-		self.img6 = ImageTk.PhotoImage(Image.open(asset_path("6.png")))
-		self.img7 = ImageTk.PhotoImage(Image.open(asset_path("7.png")))
-		self.img8 = ImageTk.PhotoImage(Image.open(asset_path("8.png")))
-		self.img9 = ImageTk.PhotoImage(Image.open(asset_path("9.png")))
-		self.mul = ImageTk.PhotoImage(Image.open(asset_path("mul.png")))
-		self.min = ImageTk.PhotoImage(Image.open(asset_path("min.png")))
-		self.plus = ImageTk.PhotoImage(Image.open(asset_path("plus.png")))
-		self.div = ImageTk.PhotoImage(Image.open(asset_path("div.png")))
-		self.eq = ImageTk.PhotoImage(Image.open(asset_path("eql.png")))
-		self.dec = ImageTk.PhotoImage(Image.open(asset_path("dec.png")))
-		self.cls = ImageTk.PhotoImage(Image.open(asset_path("cls.png")))
-		self.bs = ImageTk.PhotoImage(Image.open(asset_path("backspace.png")))
+		operator_color = '#E3F2FD'
+		button('AC', 1, 0, self.reset, '#DDE5EC')
+		button('⌫', 1, 1, self.clear, '#DDE5EC')
+		button('/', 1, 2, lambda: self.btn_clk('/'), operator_color)
+		button('*', 1, 3, lambda: self.btn_clk('*'), operator_color)
 
-# create buttons ----------------------
+		for number, position in zip(('7', '8', '9'), ((2, 0), (2, 1), (2, 2))):
+			button(number, position[0], position[1], lambda n=number: self.btn_clk(n))
+		button('-', 2, 3, lambda: self.btn_clk('-'), operator_color)
 
-		self.clr_b = Button(self.root, image = self.cls,command = self.reset, bd = 0,activebackground = 'white')
-		self.sq_b = Button(self.root,image = self.bs,command = self.clear, bd = 0,activebackground = 'white')
-		self.mul_b = Button(self.root, image = self.mul,command = lambda: self.btn_clk('*'),bg = 'white', bd = 0,activebackground = 'white')
-		self.div_b = Button(self.root, image = self.div, command = lambda: self.btn_clk('/'),bg = 'white', bd = 0,activebackground = 'white')
+		for number, position in zip(('4', '5', '6'), ((3, 0), (3, 1), (3, 2))):
+			button(number, position[0], position[1], lambda n=number: self.btn_clk(n))
+		button('+', 3, 3, lambda: self.btn_clk('+'), operator_color)
 
-		self.b7 = Button(self.root, text = '7', image = self.img7,command = lambda: self.btn_clk('7'),bg = 'white', bd = 0,activebackground = 'white')
-		self.b8 = Button(self.root, text = '8', image = self.img8,command = lambda: self.btn_clk('8'),bg = 'white', bd = 0,activebackground = 'white')
-		self.b9 = Button(self.root, text = '9', image = self.img9,command = lambda: self.btn_clk('9'),bg = 'white', bd = 0,activebackground = 'white')
-		self.sub_b = Button(self.root, image = self.min, command = lambda: self.btn_clk('-'),bg = 'white', bd = 0,activebackground = 'white')
+		for number, position in zip(('1', '2', '3'), ((4, 0), (4, 1), (4, 2))):
+			button(number, position[0], position[1], lambda n=number: self.btn_clk(n))
+		button('=', 4, 3, self.eql, '#2563EB', '#FFFFFF')
 
-		self.b4 = Button(self.root, text = '4', image = self.img4,command = lambda: self.btn_clk('4'),bg = 'white', bd = 0,activebackground = 'white')
-		self.b5 = Button(self.root, text = '5', image = self.img5,command = lambda: self.btn_clk('5'),bg = 'white', bd = 0,activebackground = 'white')
-		self.b6 = Button(self.root, text = '6', image = self.img6,command = lambda: self.btn_clk('6'),bg = 'white', bd = 0,activebackground = 'white')
-		self.plus_b = Button(self.root,image = self.plus, command = lambda: self.btn_clk('+'),bg = 'white', bd = 0,activebackground = 'white')
+		button('0', 5, 0, lambda: self.btn_clk('0'), columnspan=2)
+		button('.', 5, 2, lambda: self.btn_clk('.'))
+		button('C', 5, 3, self.clear, '#E3F2FD')
 
-		self.b1 = Button(self.root, text = '1', image = self.img1,command = lambda: self.btn_clk('1'),bg = 'white', bd = 0,activebackground = 'white')
-		self.b2 = Button(self.root, text = '2', image = self.img2,command = lambda: self.btn_clk('2'),bg = 'white', bd = 0,activebackground = 'white')
-		self.b3 = Button(self.root, text = '3', image = self.img3,command = lambda: self.btn_clk('3'),bg = 'white', bd = 0,activebackground = 'white')
-		self.eq_b = Button(self.root, text = '=',image = self.eq, command = self.eql,bg = '#2196F3', bd = 0,activebackground = 'white', height = 140)
-
-		self.b0 = Button(self.root, text = '0', image = self.img0,command = lambda: self.btn_clk('0'),bg = 'white', bd = 0,activebackground = 'white')
-		self.dec_b = Button(self.root, text = '.',image = self.dec, command = lambda: self.btn_clk('.'),bg = 'white', bd = 0,activebackground = 'white')
-
-# showing buttons -------------------------------------
-
-		self.clr_b.grid(row = 2, column = 0, pady = (13,5), padx = (13,5))
-		self.sq_b.grid(row = 2, column = 1,pady = (13,5),padx = 5)
-		self.mul_b.grid(row = 2,column = 2,pady = (13,5), padx = 5)
-		self.div_b.grid(row = 2,column = 3,pady = (13,5),padx = (5,10))
-
-		self.b7.grid(row = 3, column = 0,padx = (10,5),pady = 5)
-		self.b8.grid(row = 3, column = 1,padx = 5,pady = 5)
-		self.b9.grid(row = 3, column = 2,padx = 5,pady = 5)
-		self.sub_b.grid(row = 3, column = 3,padx = 5,pady = 5)
-
-		self.b4.grid(row = 4, column = 0,padx = (10,5),pady = 5)
-		self.b5.grid(row = 4, column = 1,padx = 5,pady = 5)
-		self.b6.grid(row = 4, column = 2,padx = 5,pady = 5)
-		self.plus_b.grid(row = 4, column = 3,padx = 5,pady = 5)
-
-		self.b1.grid(row = 5, column = 0,pady = (5,10),padx = (10,5))
-		self.b2.grid(row = 5, column = 1,pady =5,padx = 5)
-		self.b3.grid(row = 5, column = 2,pady = 5,padx = 5)
-		self.eq_b.grid(row = 5,column = 3,rowspan = 5,padx = (5,10))
-
-		self.b0.grid(row = 6, column = 1,pady = 5,padx = 5)
-		self.dec_b.grid(row = 6, column = 2,pady = 5,padx = 5)
-
-		self.root.mainloop()# ---------   mainloop   -------------
+		self.root.bind('<Key>', self.handle_key)
+		self.root.mainloop()
 
 if __name__ == '__main__':
 	root = Tk()
