@@ -1,13 +1,57 @@
-from tkinter import *
-from PIL import Image,ImageTk
+import ast
+import operator
+from pathlib import Path
+from tkinter import Button, END, Entry, Tk
+
+
+BASE_DIR = Path(__file__).resolve().parent
+
+
+def asset_path(filename):
+	return BASE_DIR / filename
+
+
+class ExpressionError(ValueError):
+	pass
+
+
+def evaluate_expression(expression):
+	try:
+		tree = ast.parse(expression, mode='eval')
+	except (SyntaxError, TypeError, ValueError) as error:
+		raise ExpressionError('Invalid expression') from error
+
+	allowed_operators = {
+		ast.Add: operator.add,
+		ast.Sub: operator.sub,
+		ast.Mult: operator.mul,
+		ast.Div: operator.truediv,
+		ast.UAdd: operator.pos,
+		ast.USub: operator.neg,
+	}
+
+	def evaluate(node):
+		if isinstance(node, ast.Expression):
+			return evaluate(node.body)
+		if isinstance(node, ast.Constant):
+			if isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+				return node.value
+			raise ExpressionError('Invalid number')
+		if isinstance(node, ast.BinOp) and type(node.op) in allowed_operators:
+			left = evaluate(node.left)
+			right = evaluate(node.right)
+			try:
+				return allowed_operators[type(node.op)](left, right)
+			except (ArithmeticError, OverflowError) as error:
+				raise ExpressionError('Invalid calculation') from error
+		if isinstance(node, ast.UnaryOp) and type(node.op) in allowed_operators:
+			operand = evaluate(node.operand)
+			return allowed_operators[type(node.op)](operand)
+		raise ExpressionError('Unsupported expression')
+
+	return evaluate(tree)
 
 class Cal:
-
-	def pro(self):
-		pro = Frame(root,bg = 'black')
-		pro.place(x = 0,y = 0)
-
-
 	def reset(self):
 		self.b.config(state = 'normal')
 		self.b.delete(0,END)
@@ -16,7 +60,8 @@ class Cal:
 		self.b.insert(END,'0')
 
 	def clear(self):
-		self.b.delete(len(self.b.get())-1,'end')
+		if len(self.b.get()) > 0:
+			self.b.delete(len(self.b.get()) - 1, END)
 		self.value = self.b.get()
 
 	def btn_clk(self,num):
@@ -25,30 +70,25 @@ class Cal:
 		self.b.insert('0',self.value)
 
 	def eql(self):
-
-  		try:
-  			if self.b.get() == 0.0:
-  				self.b.insert(END,0)
-  			else:
-	  			self.result = eval(self.b.get())
-	  			if self.result == 0.0:
-	  				self.b.delete(0,END)
-	  				self.b.insert('0','0')
-	  				self.value = str(f'{self.result:.2f}')
-	  				self.value = str('{0:.2f}'.format(self.result))
-	  			else:
-	  				self.b.delete(0,END)
-	  				self.b.insert(END,round(self.result,2))
-	  				self.value = str(self.result)
-  		except Exception as e:
-  			self.b.delete(0,END)
-  			self.b.insert('0','ERROR !\t      ')
-  			self.b.config(state = 'disabled')
+		try:
+			expression = self.b.get()
+			if expression == '':
+				raise ExpressionError('Invalid expression')
+			self.result = evaluate_expression(expression)
+			self.b.delete(0,END)
+			self.b.insert(END,round(self.result,2))
+			self.value = str(self.result)
+		except (ExpressionError, ValueError, OverflowError):
+			self.b.delete(0,END)
+			self.b.insert('0','ERROR !\t      ')
+			self.value = ''
 
 	def __init__(self,root):
+		from PIL import Image, ImageTk
+
 		self.root = root
 		self.root.title('Calculator')
-		self.root.iconbitmap(r'calculator.ico')
+		self.root.iconbitmap(str(asset_path('calculator.ico')))
 		self.root.wm_geometry('318x495')
 		self.root.config(bg = 'snow')
 		self.root.wm_maxsize(318,495)
@@ -65,25 +105,24 @@ class Cal:
 
 # images loding ..........
 
-		self.img0 = ImageTk.PhotoImage(Image.open("0.png"))
-		self.img1 = ImageTk.PhotoImage(Image.open("1.png"))
-		self.img2 = ImageTk.PhotoImage(Image.open("2.png"))
-		self.img3 = ImageTk.PhotoImage(Image.open("3.png"))
-		self.img4 = ImageTk.PhotoImage(Image.open("4.png"))
-		self.img5 = ImageTk.PhotoImage(Image.open("5.png"))
-		self.img6 = ImageTk.PhotoImage(Image.open("6.png"))
-		self.img7 = ImageTk.PhotoImage(Image.open("7.png"))
-		self.img8 = ImageTk.PhotoImage(Image.open("8.png"))
-		self.img9 = ImageTk.PhotoImage(Image.open("9.png"))
-		self.mul = ImageTk.PhotoImage(Image.open("mul.png"))
-		self.min = ImageTk.PhotoImage(Image.open("min.png"))
-		self.plus = ImageTk.PhotoImage(Image.open("plus.png"))
-		self.div = ImageTk.PhotoImage(Image.open("div.png"))
-		self.eq = ImageTk.PhotoImage(Image.open("eql.png"))
-		self.dec = ImageTk.PhotoImage(Image.open("dec.png"))
-		self.cls = ImageTk.PhotoImage(Image.open("cls.png"))
-		self.bs = ImageTk.PhotoImage(Image.open("backspace.png"))
-		self.swi = ImageTk.PhotoImage(Image.open("alter.png"))
+		self.img0 = ImageTk.PhotoImage(Image.open(asset_path("0.png")))
+		self.img1 = ImageTk.PhotoImage(Image.open(asset_path("1.png")))
+		self.img2 = ImageTk.PhotoImage(Image.open(asset_path("2.png")))
+		self.img3 = ImageTk.PhotoImage(Image.open(asset_path("3.png")))
+		self.img4 = ImageTk.PhotoImage(Image.open(asset_path("4.png")))
+		self.img5 = ImageTk.PhotoImage(Image.open(asset_path("5.png")))
+		self.img6 = ImageTk.PhotoImage(Image.open(asset_path("6.png")))
+		self.img7 = ImageTk.PhotoImage(Image.open(asset_path("7.png")))
+		self.img8 = ImageTk.PhotoImage(Image.open(asset_path("8.png")))
+		self.img9 = ImageTk.PhotoImage(Image.open(asset_path("9.png")))
+		self.mul = ImageTk.PhotoImage(Image.open(asset_path("mul.png")))
+		self.min = ImageTk.PhotoImage(Image.open(asset_path("min.png")))
+		self.plus = ImageTk.PhotoImage(Image.open(asset_path("plus.png")))
+		self.div = ImageTk.PhotoImage(Image.open(asset_path("div.png")))
+		self.eq = ImageTk.PhotoImage(Image.open(asset_path("eql.png")))
+		self.dec = ImageTk.PhotoImage(Image.open(asset_path("dec.png")))
+		self.cls = ImageTk.PhotoImage(Image.open(asset_path("cls.png")))
+		self.bs = ImageTk.PhotoImage(Image.open(asset_path("backspace.png")))
 
 # create buttons ----------------------
 
@@ -101,13 +140,12 @@ class Cal:
 		self.b5 = Button(self.root, text = '5', image = self.img5,command = lambda: self.btn_clk('5'),bg = 'white', bd = 0,activebackground = 'white')
 		self.b6 = Button(self.root, text = '6', image = self.img6,command = lambda: self.btn_clk('6'),bg = 'white', bd = 0,activebackground = 'white')
 		self.plus_b = Button(self.root,image = self.plus, command = lambda: self.btn_clk('+'),bg = 'white', bd = 0,activebackground = 'white')
-		
+
 		self.b1 = Button(self.root, text = '1', image = self.img1,command = lambda: self.btn_clk('1'),bg = 'white', bd = 0,activebackground = 'white')
 		self.b2 = Button(self.root, text = '2', image = self.img2,command = lambda: self.btn_clk('2'),bg = 'white', bd = 0,activebackground = 'white')
 		self.b3 = Button(self.root, text = '3', image = self.img3,command = lambda: self.btn_clk('3'),bg = 'white', bd = 0,activebackground = 'white')
 		self.eq_b = Button(self.root, text = '=',image = self.eq, command = self.eql,bg = '#2196F3', bd = 0,activebackground = 'white', height = 140)
 
-		self.switch = Button(self.root,text = 'switch',image = self.swi,command = self.pro,bg = 'snow',bd = 0,activebackground = 'white')
 		self.b0 = Button(self.root, text = '0', image = self.img0,command = lambda: self.btn_clk('0'),bg = 'white', bd = 0,activebackground = 'white')
 		self.dec_b = Button(self.root, text = '.',image = self.dec, command = lambda: self.btn_clk('.'),bg = 'white', bd = 0,activebackground = 'white')
 
@@ -135,9 +173,8 @@ class Cal:
 
 		self.b0.grid(row = 6, column = 1,pady = 5,padx = 5)
 		self.dec_b.grid(row = 6, column = 2,pady = 5,padx = 5)
-		self.switch.grid(row = 6,column = 0,pady = 5,padx = (10,5))
 
-		self.root.mainloop()# ---------   mainloop   ------------- 
+		self.root.mainloop()# ---------   mainloop   -------------
 
 if __name__ == '__main__':
 	root = Tk()

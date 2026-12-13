@@ -15,9 +15,18 @@ You can perform simple calculations as in the simple calculator. This whole proj
 
 ## How to Run the Application
 
-- Download the zip file 
-- extract zip to desktop
-- run the main.py file
+- Download and extract the project.
+- Install the dependency:
+  ```bash
+  python -m pip install -r requirements.txt
+  ```
+- From the project directory, run:
+  ```bash
+  python main.py
+  ```
+
+Tkinter is provided with many standard Python installations. On Linux, it may need to be
+installed through the system package manager (for example, `python3-tk` on Debian/Ubuntu).
 
 
 
