@@ -1,0 +1,64 @@
+name: Build and release Windows executable
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Run tests
+        run: python -m unittest
+
+      - name: Build executable
+        run: >-
+          pyinstaller --noconfirm --clean --onefile --windowed
+          --name Calculator --icon calculator.ico
+          --add-data "0.png;."
+          --add-data "1.png;."
+          --add-data "2.png;."
+          --add-data "3.png;."
+          --add-data "4.png;."
+          --add-data "5.png;."
+          --add-data "6.png;."
+          --add-data "7.png;."
+          --add-data "8.png;."
+          --add-data "9.png;."
+          --add-data "mul.png;."
+          --add-data "min.png;."
+          --add-data "plus.png;."
+          --add-data "div.png;."
+          --add-data "eql.png;."
+          --add-data "dec.png;."
+          --add-data "cls.png;."
+          --add-data "backspace.png;."
+          --add-data "calculator.ico;."
+          main.py
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "v1.0.${{ github.run_number }}"
+          "dist/Calculator.exe"
+          --target "${{ github.sha }}"
+          --title "Calculator v1.0.${{ github.run_number }}"
+          --generate-notes
